@@ -4,6 +4,8 @@
 [![Release](https://img.shields.io/github/v/release/eemirhanzeyrek/packtra)](https://github.com/eemirhanzeyrek/packtra/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+![packtra cover](assets/cover.png)
+
 **Monitor Live Per-Process Network Traffic Without Leaving Your Terminal.**
 
 `packtra` is a fast, lightweight, rootless terminal UI (TUI) written in Rust that shows which applications and background system services are consuming your bandwidth in real time. Track download (`RX/s`), upload (`TX/s`), and cumulative session transfer totals in one clean screen — no `sudo`, no heavy GUI monitors.
@@ -142,6 +144,8 @@ packtra/
 ├── CONTRIBUTING.md             # Contributor guide & development workflow
 ├── LICENSE                     # MIT License
 ├── .gitignore                  # Build, OS, IDE & secret exclusions
+├── assets/
+│   └── cover.png               # Project hero banner & social preview
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml              # Automated test & clippy CI (macOS)
