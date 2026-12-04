@@ -155,7 +155,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          if git diff --quiet Formula/packtra.rb; then
+          if [ -z "$(git status --porcelain Formula/packtra.rb)" ]; then
             echo "Formula/packtra.rb is already up to date."
             exit 0
           fi
