@@ -2,7 +2,7 @@
 name = "packtra"
 version = "0.2.0"
 edition = "2024"
-description = "A lightweight, rootless terminal UI for monitoring live per-process network traffic"
+description = "A lightweight, cross-platform terminal UI for monitoring live per-process network traffic"
 license = "MIT"
 repository = "https://github.com/eemirhanzeyrek/packtra"
 readme = "README.md"

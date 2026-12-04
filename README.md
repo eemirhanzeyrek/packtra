@@ -8,7 +8,7 @@
 
 **Monitor Live Per-Process Network Traffic Without Leaving Your Terminal.**
 
-`packtra` is a fast, lightweight, rootless terminal UI (TUI) written in Rust that shows which applications and background system services are consuming your bandwidth in real time. Track download (`RX/s`), upload (`TX/s`), and cumulative session transfer totals in one clean screen — no `sudo`, no heavy GUI monitors.
+`packtra` is a fast, lightweight, cross-platform terminal UI (TUI) written in Rust that shows which applications and background system services are consuming your bandwidth in real time. Track download (`RX/s`), upload (`TX/s`), and cumulative session transfer totals in one clean screen — without heavy GUI monitors.
 
 ---
 
@@ -22,7 +22,7 @@
    - **Windows (`windows.rs`):** Uses Win32 IP Helper (`GetExtendedTcpTable` + `TCP EStats`) to list active networked processes and stream per-socket `DataBytesIn` / `DataBytesOut` counters.
    - Computes real-time `RX/s` and `TX/s` rates alongside cumulative session totals (`TOTAL RX`, `TOTAL TX`, `TOTAL`).
 2. **System & Background Process Visibility**
-   - Automatically classifies background OS daemons and system services (`mDNSResponder`, `cloudd`, `apsd`, `mds_stores`, `syslogd`, `ControlCenter`, and processes running under system UIDs or `/System/`, `/usr/libexec/`).
+   - Automatically classifies background OS daemons and system services across macOS (`mDNSResponder`, `cloudd`, `apsd`, `mds_stores`, `ControlCenter`), Linux (`systemd-resolved`, `NetworkManager`, system UIDs), and Windows (`System`, `svchost.exe`, `lsass.exe`).
    - Press `s` anytime to toggle between the full system view and a focused user-apps view.
 3. **Interactive TUI, Sorting & Live Filtering (`src/app.rs`, `src/ui.rs`)**
    - Navigate with arrow keys or Vim bindings (`j` / `k`, `g` / `G`, `PgUp` / `PgDn`).
@@ -132,9 +132,9 @@ packtra --demo
 
 ## Roadmap
 
-- **v0.2:** Application / multi-process grouping (collapse browser and Electron helper PIDs into a single expandable row)
-- **v0.2:** Selected process detail panel (executable path, active sockets, and traffic history sparkline)
-- **v0.2:** Non-interactive `--once` / `--json` snapshot output for scripting and automation
+- **v0.3:** Application / multi-process grouping (collapse browser and Electron helper PIDs into a single expandable row)
+- **v0.3:** Selected process detail panel (executable path, active sockets, and traffic history sparkline)
+- **v0.3:** Non-interactive `--once` / `--json` snapshot output for scripting and automation
 
 ---
 
@@ -155,8 +155,8 @@ packtra/
 │   └── demo.tape               # Charmbracelet VHS script for recording README demo GIF
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml              # Automated test & clippy CI (macOS)
-│       └── release.yml         # Automated macOS GitHub Releases & Homebrew tap updates on v* tags
+│       ├── ci.yml              # Automated test & clippy CI (macOS, Linux, Windows)
+│       └── release.yml         # Automated multi-platform GitHub Releases & Homebrew tap updates on v* tags
 └── src/
     ├── main.rs                 # Entrypoint, terminal lifecycle & main event loop
     ├── cli.rs                  # CLI argument definitions (clap)
