@@ -120,7 +120,7 @@ fn collect_ipv4_connections(out: &mut Vec<ConnSample>, access_denied: &mut bool)
         return;
     }
 
-    let mut buf = vec![0u8; size as usize];
+    let mut buf = vec![0u64; (size as usize).div_ceil(mem::size_of::<u64>())];
     let ret = unsafe {
         GetExtendedTcpTable(
             buf.as_mut_ptr().cast::<c_void>(),
@@ -137,7 +137,7 @@ fn collect_ipv4_connections(out: &mut Vec<ConnSample>, access_denied: &mut bool)
 
     let table = unsafe { &*(buf.as_ptr().cast::<MIB_TCPTABLE_OWNER_PID>()) };
     let count = table.dwNumEntries as usize;
-    let rows_ptr = ptr::addr_of!(table.table) as *const MIB_TCPROW_OWNER_PID;
+    let rows_ptr = ptr::addr_of!(table.table).cast::<MIB_TCPROW_OWNER_PID>();
 
     for i in 0..count {
         let row = unsafe { ptr::read_unaligned(rows_ptr.add(i)) };
@@ -238,7 +238,7 @@ fn collect_ipv6_connections(out: &mut Vec<ConnSample>, access_denied: &mut bool)
         return;
     }
 
-    let mut buf = vec![0u8; size as usize];
+    let mut buf = vec![0u64; (size as usize).div_ceil(mem::size_of::<u64>())];
     let ret = unsafe {
         GetExtendedTcpTable(
             buf.as_mut_ptr().cast::<c_void>(),
@@ -255,7 +255,7 @@ fn collect_ipv6_connections(out: &mut Vec<ConnSample>, access_denied: &mut bool)
 
     let table = unsafe { &*(buf.as_ptr().cast::<MIB_TCP6TABLE_OWNER_PID>()) };
     let count = table.dwNumEntries as usize;
-    let rows_ptr = ptr::addr_of!(table.table) as *const MIB_TCP6ROW_OWNER_PID;
+    let rows_ptr = ptr::addr_of!(table.table).cast::<MIB_TCP6ROW_OWNER_PID>();
 
     for i in 0..count {
         let row = unsafe { ptr::read_unaligned(rows_ptr.add(i)) };
