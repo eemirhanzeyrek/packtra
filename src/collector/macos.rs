@@ -306,6 +306,7 @@ fn build_snapshot(
         true,
         ProcessRefreshKind::nothing()
             .with_exe(UpdateKind::OnlyIfNotSet)
+            .with_cmd(UpdateKind::OnlyIfNotSet)
             .with_user(UpdateKind::OnlyIfNotSet),
     );
 
@@ -344,7 +345,7 @@ fn build_snapshot(
         let rx_rate = delta_rx as f64 / elapsed_secs;
         let tx_rate = delta_tx as f64 / elapsed_secs;
 
-        let (name, is_system, metadata_restricted) =
+        let (name, is_system, metadata_restricted, exe_path, cmd) =
             resolve_process_metadata(sys, row.pid, &row.raw_name);
         if metadata_restricted {
             restricted_count += 1;
@@ -363,6 +364,8 @@ fn build_snapshot(
             tx_rate,
             total_rx: entry.session_rx,
             total_tx: entry.session_tx,
+            exe_path,
+            cmd,
         });
     }
 
@@ -382,10 +385,14 @@ fn build_snapshot(
     }
 }
 
-fn resolve_process_metadata(sys: &System, pid: u32, raw_name: &str) -> (String, bool, bool) {
+fn resolve_process_metadata(
+    sys: &System,
+    pid: u32,
+    raw_name: &str,
+) -> (String, bool, bool, Option<String>, Option<String>) {
     let Some(proc_info) = sys.process(Pid::from_u32(pid)) else {
         let is_sys = looks_like_macos_system_daemon(raw_name);
-        return (raw_name.to_string(), is_sys, true);
+        return (raw_name.to_string(), is_sys, true, None, None);
     };
 
     let full_name = proc_info
@@ -396,6 +403,18 @@ fn resolve_process_metadata(sys: &System, pid: u32, raw_name: &str) -> (String, 
         .to_string();
 
     let exe = proc_info.exe();
+    let exe_path = exe.map(|p| p.to_string_lossy().into_owned());
+    let cmd_parts: Vec<String> = proc_info
+        .cmd()
+        .iter()
+        .map(|s| s.to_string_lossy().into_owned())
+        .collect();
+    let cmd = if cmd_parts.is_empty() {
+        None
+    } else {
+        Some(cmd_parts.join(" "))
+    };
+
     let uid_is_system = proc_info
         .user_id()
         .map(|uid| {
@@ -410,7 +429,7 @@ fn resolve_process_metadata(sys: &System, pid: u32, raw_name: &str) -> (String, 
     let is_system =
         uid_is_system || exe_is_system || (metadata_restricted && looks_like_macos_system_daemon(&full_name));
 
-    (full_name, is_system, metadata_restricted)
+    (full_name, is_system, metadata_restricted, exe_path, cmd)
 }
 
 fn is_system_path(path: &Path) -> bool {

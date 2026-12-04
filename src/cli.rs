@@ -23,7 +23,7 @@ impl From<CliSort> for SortColumn {
     }
 }
 
-/// Real-time, rootless per-process network traffic monitor for your terminal.
+/// Real-time, cross-platform per-process network traffic monitor for your terminal.
 #[derive(Debug, Parser)]
 #[command(name = "packtra", version, about, long_about = None)]
 pub struct Cli {
@@ -39,6 +39,10 @@ pub struct Cli {
     #[arg(long)]
     pub hide_system: bool,
 
+    /// Group multi-process applications into single expandable rows
+    #[arg(short, long)]
+    pub group: bool,
+
     /// Initial sort column
     #[arg(short, long, value_enum, default_value_t = CliSort::Rx)]
     pub sort: CliSort,
@@ -46,6 +50,14 @@ pub struct Cli {
     /// Initial filter query (matches process name or PID)
     #[arg(short, long)]
     pub filter: Option<String>,
+
+    /// Capture one active sample and print a formatted table to stdout, then exit
+    #[arg(long)]
+    pub once: bool,
+
+    /// Capture one active sample and print JSON to stdout, then exit (implies --once)
+    #[arg(long)]
+    pub json: bool,
 
     /// Run with simulated traffic data (useful for previews and testing)
     #[arg(long)]
@@ -59,5 +71,9 @@ impl Cli {
         } else {
             UnitMode::Bytes
         }
+    }
+
+    pub fn is_non_interactive(&self) -> bool {
+        self.once || self.json
     }
 }

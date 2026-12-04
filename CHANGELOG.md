@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-04
+
+### Added
+- **Application / Multi-Process Grouping (`a` / `Tab` or `--group`):** Collapse multi-process apps (Chrome, VS Code, Electron helpers, macOS `.app` bundles) into single aggregated rows and press `Enter` to expand/inspect child PIDs.
+- **Selected Process Detail Panel & Live Sparklines (`d`):** Inspect executable path, command line, PID list, and live 60-sample RX/TX sparkline trends directly below the process table.
+- **Non-Interactive Output Modes (`--once`, `--json`):** Capture a single active traffic sample as a formatted CLI table or structured JSON for scripts, `jq`, and automation (supports `--group`, `--hide-system`, `--sort`, and `--filter`).
+- **TUI Ergonomics:** Added accent theme cycling (`t`: Cyan / Emerald / Amber / Rose / Mono) and mouse click-to-select / scroll-wheel navigation.
+- **Distribution & Community:** Added `install.sh` one-line installer with SHA-256 verification and GitHub issue/PR templates.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

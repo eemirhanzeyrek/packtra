@@ -440,6 +440,7 @@ fn build_snapshot(
         true,
         ProcessRefreshKind::nothing()
             .with_exe(UpdateKind::OnlyIfNotSet)
+            .with_cmd(UpdateKind::OnlyIfNotSet)
             .with_user(UpdateKind::OnlyIfNotSet),
     );
 
@@ -494,7 +495,7 @@ fn build_snapshot(
 
         let rx_rate = delta_rx as f64 / elapsed_secs;
         let tx_rate = delta_tx as f64 / elapsed_secs;
-        let (name, is_system) = resolve_process_metadata(sys, pid);
+        let (name, is_system, exe_path, cmd) = resolve_process_metadata(sys, pid);
 
         total_rx_rate += rx_rate;
         total_tx_rate += tx_rate;
@@ -509,6 +510,8 @@ fn build_snapshot(
             tx_rate,
             total_rx: sess_rx,
             total_tx: sess_tx,
+            exe_path,
+            cmd,
         });
     }
 
@@ -530,9 +533,12 @@ fn build_snapshot(
     }
 }
 
-fn resolve_process_metadata(sys: &System, pid: u32) -> (String, bool) {
+fn resolve_process_metadata(
+    sys: &System,
+    pid: u32,
+) -> (String, bool, Option<String>, Option<String>) {
     let Some(proc_info) = sys.process(Pid::from_u32(pid)) else {
-        return (format!("pid:{pid}"), false);
+        return (format!("pid:{pid}"), false, None, None);
     };
 
     let name = proc_info
@@ -542,13 +548,26 @@ fn resolve_process_metadata(sys: &System, pid: u32) -> (String, bool) {
         .map(ToString::to_string)
         .unwrap_or_else(|| format!("pid:{pid}"));
 
+    let exe = proc_info.exe();
+    let exe_path = exe.map(|p| p.to_string_lossy().into_owned());
+    let cmd_parts: Vec<String> = proc_info
+        .cmd()
+        .iter()
+        .map(|s| s.to_string_lossy().into_owned())
+        .collect();
+    let cmd = if cmd_parts.is_empty() {
+        None
+    } else {
+        Some(cmd_parts.join(" "))
+    };
+
     let uid_is_system = proc_info
         .user_id()
         .map(|uid| **uid < 1000)
         .unwrap_or(false);
-    let exe_is_system = proc_info.exe().map(is_system_path).unwrap_or(false);
+    let exe_is_system = exe.map(is_system_path).unwrap_or(false);
 
-    (name, uid_is_system || exe_is_system)
+    (name, uid_is_system || exe_is_system, exe_path, cmd)
 }
 
 fn is_system_path(path: &Path) -> bool {

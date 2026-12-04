@@ -24,11 +24,13 @@
 2. **System & Background Process Visibility**
    - Automatically classifies background OS daemons and system services across macOS (`mDNSResponder`, `cloudd`, `apsd`, `mds_stores`, `ControlCenter`), Linux (`systemd-resolved`, `NetworkManager`, system UIDs), and Windows (`System`, `svchost.exe`, `lsass.exe`).
    - Press `s` anytime to toggle between the full system view and a focused user-apps view.
-3. **Interactive TUI, Sorting & Live Filtering (`src/app.rs`, `src/ui.rs`)**
-   - Navigate with arrow keys or Vim bindings (`j` / `k`, `g` / `G`, `PgUp` / `PgDn`).
-   - Sort dynamically by `RX/s`, `TX/s`, `TOTAL`, `PID`, or `PROCESS` (`1`–`5` or `←` / `→`) and reverse sort order (`r`).
-   - Filter live by process name or PID (`/`), switch between `Bytes/s` and `bits/s` (`u`), pause/resume updates (`Space` / `p`), and adjust the sampling interval on the fly (`+` / `-`).
-4. **Permission-Aware Safe Fallback (`src/model.rs`, `src/collector/mod.rs`)**
+3. **Application Grouping, Detail Panel & Live Sparklines (`src/app.rs`, `src/ui.rs`)**
+   - Collapse multi-process apps (Chrome, VS Code, Electron helpers, macOS `.app` bundles) into single aggregated rows (`a` / `Tab` or `--group`) and press `Enter` to expand child PIDs.
+   - Inspect the selected process or app group's binary path, command line, and rolling 60-sample RX/TX sparkline trends (`d`).
+   - Navigate with arrow keys, Vim bindings (`j` / `k`, `g` / `G`), or mouse click/scroll; sort by `RX/s`, `TX/s`, `TOTAL`, `PID`, or `PROCESS` (`1`–`5` or `←` / `→`); filter live (`/`), switch `Bytes/s` and `bits/s` (`u`), cycle accent themes (`t`), pause (`Space` / `p`), and adjust sampling rate (`+` / `-`).
+4. **One-Shot CLI Table & JSON Output (`src/output.rs`)**
+   - Use `packtra --once` or `packtra --json` (combinable with `--group`, `--hide-system`, `--sort`, and `--filter`) for scripts, `jq`, and automation without entering the TUI.
+5. **Permission-Aware Safe Fallback (`src/model.rs`, `src/collector/mod.rs`)**
    - Never crashes when OS permissions or SIP restrict metadata for root-owned processes — displays all accessible traffic data and surfaces a clear status notice in the header.
    - Includes a built-in `--demo` mode with simulated traffic for previews, screenshots, and testing on any OS.
 
@@ -40,6 +42,14 @@
 
 ```bash
 brew install eemirhanzeyrek/tap/packtra
+```
+
+### Quick Install Script (macOS & Linux)
+
+Downloads the latest verified release binary and installs it to `/usr/local/bin` (or `~/.local/bin`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/eemirhanzeyrek/packtra/main/install.sh | sh
 ```
 
 ### Pre-Built Binaries (macOS, Linux & Windows)
@@ -88,14 +98,18 @@ packtra
 # Start live monitoring with defaults (1s interval, Bytes/s, sorted by RX/s)
 packtra
 
+# Group multi-process apps (Chrome, VS Code, Electron) on startup
+packtra --group
+
 # Custom sampling interval (2 seconds) and bits/s display
 packtra --interval 2 --bits
 
 # Hide system and background processes on startup
 packtra --hide-system
 
-# Start sorted by upload speed with an initial process filter
-packtra --sort tx --filter chrome
+# One-shot table or JSON output for scripts & jq
+packtra --once --group
+packtra --json --hide-system | jq '.processes[:5]'
 
 # Preview the TUI anywhere with simulated traffic
 packtra --demo
@@ -106,8 +120,11 @@ packtra --demo
 | `-i, --interval <SECS>` | Sampling interval in seconds (`1..=60`) | `1` |
 | `-b, --bits` | Display throughput in `bits/s` (`b/s`, `Kb/s`, `Mb/s`) instead of bytes | `false` |
 | `--hide-system` | Hide system and background processes on startup | `false` |
+| `-g, --group` | Group multi-process applications into single expandable rows | `false` |
 | `-s, --sort <COL>` | Initial sort column (`rx`, `tx`, `total`, `pid`, `name`) | `rx` |
-| `-f, --filter <QUERY>` | Initial filter query (matches process name or PID) | none |
+| `-f, --filter <QUERY>` | Initial filter query (matches process name, app group, or PID) | none |
+| `--once` | Capture one active sample and print a formatted table, then exit | `false` |
+| `--json` | Capture one active sample and print JSON, then exit (implies `--once`) | `false` |
 | `--demo` | Run with simulated traffic data | `false` |
 
 ### Keyboard Shortcuts
@@ -115,14 +132,19 @@ packtra --demo
 | Key | Action |
 | :--- | :--- |
 | `↑` / `↓` or `j` / `k` | Navigate process list |
+| `Mouse` | Click row to select / scroll wheel to navigate |
 | `g` / `G` | Jump to top / bottom |
 | `PgUp` / `PgDn` | Scroll by page |
+| `a` / `Tab` | Toggle application / multi-process grouping |
+| `Enter` | Expand / collapse selected app group |
+| `d` | Toggle process detail & sparkline panel |
 | `1`–`5` or `←` / `→` | Sort by `RX/s`, `TX/s`, `TOTAL`, `PID`, or `PROCESS` |
 | `r` | Reverse sort direction |
-| `/` | Live filter by process name or PID |
+| `/` | Live filter by process name, app group, or PID |
 | `Esc` | Clear active filter or close help dialog |
 | `s` | Toggle system and background processes |
 | `u` | Toggle `Bytes/s` and `bits/s` units |
+| `t` | Cycle accent theme (`Cyan` / `Emerald` / `Amber` / `Rose` / `Mono`) |
 | `Space` / `p` | Pause / resume live updates |
 | `+` / `-` | Increase / decrease sampling interval |
 | `?` / `h` | Toggle help dialog |
@@ -132,9 +154,9 @@ packtra --demo
 
 ## Roadmap
 
-- **v0.3:** Application / multi-process grouping (collapse browser and Electron helper PIDs into a single expandable row)
-- **v0.3:** Selected process detail panel (executable path, active sockets, and traffic history sparkline)
-- **v0.3:** Non-interactive `--once` / `--json` snapshot output for scripting and automation
+- **v0.4:** Active remote socket / endpoint inspection inside the process detail panel
+- **v0.4:** Optional UDP / eBPF backend on Linux and persistent user config file (`~/.config/packtra/config.toml`)
+- **v0.4:** `crates.io` release (`cargo install packtra`)
 
 ---
 
@@ -149,19 +171,23 @@ packtra/
 ├── CONTRIBUTING.md             # Contributor guide & development workflow
 ├── LICENSE                     # MIT License
 ├── .gitignore                  # Build, OS, IDE & secret exclusions
+├── install.sh                  # One-line macOS & Linux installer with SHA-256 verification
 ├── assets/
 │   ├── cover.png               # Project hero banner & social preview
 │   ├── demo.gif                # Live terminal recording
 │   └── demo.tape               # Charmbracelet VHS script for recording README demo GIF
 ├── .github/
+│   ├── ISSUE_TEMPLATE/         # Bug report & feature request forms
+│   ├── PULL_REQUEST_TEMPLATE.md
 │   └── workflows/
 │       ├── ci.yml              # Automated test & clippy CI (macOS, Linux, Windows)
 │       └── release.yml         # Automated multi-platform GitHub Releases & Homebrew tap updates on v* tags
 └── src/
-    ├── main.rs                 # Entrypoint, terminal lifecycle & main event loop
+    ├── main.rs                 # Entrypoint, terminal lifecycle, mouse & key event loop
     ├── cli.rs                  # CLI argument definitions (clap)
-    ├── app.rs                  # TUI state machine, sorting, filtering & navigation
-    ├── ui.rs                   # Ratatui layout, summary header, process table & help modal
+    ├── app.rs                  # TUI state machine, app grouping, sparkline history & themes
+    ├── ui.rs                   # Ratatui layout, process table, detail/sparkline panel & modals
+    ├── output.rs               # Non-interactive --once table & --json snapshot formatter
     ├── model.rs                # Domain types (ProcessTraffic, TrafficSnapshot, SortColumn, UnitMode)
     ├── format.rs               # Human-readable throughput & byte size formatters
     └── collector/

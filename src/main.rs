@@ -3,6 +3,7 @@ mod cli;
 mod collector;
 mod format;
 mod model;
+mod output;
 mod ui;
 
 use std::io;
@@ -10,7 +11,10 @@ use std::time::Duration;
 
 use anyhow::Result;
 use clap::Parser;
-use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind,
+    KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use crossterm::execute;
 use crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
@@ -25,6 +29,10 @@ use crate::model::SortColumn;
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+
+    if cli.is_non_interactive() {
+        return output::run_once(&cli);
+    }
 
     // Ensure terminal state is restored even if a panic occurs.
     let original_hook = std::panic::take_hook();
@@ -49,7 +57,7 @@ fn main() -> Result<()> {
 fn init_terminal() -> Result<Terminal<CrosstermBackend<io::Stdout>>> {
     enable_raw_mode()?;
     let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen)?;
+    execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
     terminal.clear()?;
@@ -58,7 +66,7 @@ fn init_terminal() -> Result<Terminal<CrosstermBackend<io::Stdout>>> {
 
 fn restore_terminal() -> Result<()> {
     disable_raw_mode()?;
-    execute!(io::stdout(), LeaveAlternateScreen)?;
+    execute!(io::stdout(), LeaveAlternateScreen, DisableMouseCapture)?;
     Ok(())
 }
 
@@ -83,15 +91,35 @@ fn run_event_loop(
             break;
         }
 
-        if event::poll(Duration::from_millis(100))?
-            && let Event::Key(key) = event::read()?
-            && key.kind == KeyEventKind::Press
-        {
-            handle_key_event(app, key);
+        if event::poll(Duration::from_millis(100))? {
+            match event::read()? {
+                Event::Key(key) if key.kind == KeyEventKind::Press => {
+                    handle_key_event(app, key);
+                }
+                Event::Mouse(mouse) => {
+                    handle_mouse_event(app, mouse);
+                }
+                _ => {}
+            }
         }
     }
 
     Ok(())
+}
+
+fn handle_mouse_event(app: &mut App, mouse: MouseEvent) {
+    if app.show_help || app.input_mode == InputMode::Filtering {
+        return;
+    }
+
+    match mouse.kind {
+        MouseEventKind::Down(MouseButton::Left) => {
+            app.select_at_mouse_row(mouse.row);
+        }
+        MouseEventKind::ScrollDown => app.select_next(),
+        MouseEventKind::ScrollUp => app.select_prev(),
+        _ => {}
+    }
 }
 
 fn handle_key_event(app: &mut App, key: KeyEvent) {
@@ -127,6 +155,10 @@ fn handle_key_event(app: &mut App, key: KeyEvent) {
             KeyCode::Char('?') | KeyCode::Char('h') => app.toggle_help(),
             KeyCode::Char(' ') | KeyCode::Char('p') => app.toggle_pause(),
             KeyCode::Char('s') => app.toggle_system(),
+            KeyCode::Char('a') | KeyCode::Tab => app.toggle_group_by_app(),
+            KeyCode::Enter => app.toggle_expand_selected(),
+            KeyCode::Char('d') => app.toggle_details(),
+            KeyCode::Char('t') => app.cycle_theme(),
             KeyCode::Char('u') => app.toggle_unit_mode(),
             KeyCode::Char('/') => app.enter_filter_mode(),
             KeyCode::Esc => app.clear_filter(),
