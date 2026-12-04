@@ -7,6 +7,12 @@ use crate::model::{PermissionNotice, ProcessTraffic, TrafficSnapshot};
 #[cfg(target_os = "macos")]
 pub mod macos;
 
+#[cfg(target_os = "linux")]
+pub mod linux;
+
+#[cfg(target_os = "windows")]
+pub mod windows;
+
 /// Control messages sent from the TUI to the background collector thread.
 #[derive(Debug, Clone)]
 pub enum CollectorCommand {
@@ -79,16 +85,26 @@ pub fn create_collector(demo: bool) -> Box<dyn NetworkCollector> {
         Box::new(macos::MacOsCollector::new())
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    {
+        Box::new(linux::LinuxCollector::new())
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        Box::new(windows::WindowsCollector::new())
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
     {
         Box::new(UnsupportedCollector)
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 struct UnsupportedCollector;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 impl NetworkCollector for UnsupportedCollector {
     fn run(
         self: Box<Self>,
@@ -97,7 +113,7 @@ impl NetworkCollector for UnsupportedCollector {
         cmd_rx: Receiver<CollectorCommand>,
     ) {
         let _ = tx.send(TrafficSnapshot::empty(PermissionNotice::LimitedAccess {
-            message: "Live capture is currently supported on macOS. Run with --demo to preview the TUI."
+            message: "Live capture is not yet supported on this OS. Run with --demo to preview the TUI."
                 .to_string(),
         }));
         while let Ok(cmd) = cmd_rx.recv() {

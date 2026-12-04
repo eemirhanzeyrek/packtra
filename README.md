@@ -16,9 +16,10 @@
 
 `packtra` combines native OS network statistics, process metadata enrichment, and a responsive Ratatui interface so you can spot bandwidth hogs in seconds:
 
-1. **Rootless Per-Process Traffic Collection (`src/collector/macos.rs`)**
-   - Streams live `bytes_in` and `bytes_out` counters per process on macOS via `nettop` without requiring `sudo` or packet sniffing.
-   - Enriches truncated OS process names with full names, executable paths, and user IDs via `sysinfo`.
+1. **Cross-Platform Per-Process Traffic Collection (`src/collector/`)**
+   - **macOS (`macos.rs`):** Streams live `bytes_in` / `bytes_out` counters per process via `nettop` without requiring `sudo`, enriched with `sysinfo` metadata.
+   - **Linux (`linux.rs`):** Queries kernel TCP counters (`tcp_info` `tcpi_bytes_received` / `tcpi_bytes_acked`) over `NETLINK_SOCK_DIAG` and maps socket inodes via `/proc/<pid>/fd` — works without root for your own processes.
+   - **Windows (`windows.rs`):** Uses Win32 IP Helper (`GetExtendedTcpTable` + `TCP EStats`) to list active networked processes and stream per-socket `DataBytesIn` / `DataBytesOut` counters.
    - Computes real-time `RX/s` and `TX/s` rates alongside cumulative session totals (`TOTAL RX`, `TOTAL TX`, `TOTAL`).
 2. **System & Background Process Visibility**
    - Automatically classifies background OS daemons and system services (`mDNSResponder`, `cloudd`, `apsd`, `mds_stores`, `syslogd`, `ControlCenter`, and processes running under system UIDs or `/System/`, `/usr/libexec/`).
@@ -35,18 +36,21 @@
 
 ## Installation
 
-### Homebrew (macOS)
+### Homebrew (macOS & Linux)
 
 ```bash
 brew install eemirhanzeyrek/tap/packtra
 ```
 
-### Pre-Built Binaries (macOS)
+### Pre-Built Binaries (macOS, Linux & Windows)
 
-Download the latest release archive for your architecture from [GitHub Releases](https://github.com/eemirhanzeyrek/packtra/releases):
+Download the latest release archive for your platform from [GitHub Releases](https://github.com/eemirhanzeyrek/packtra/releases):
 
-- **macOS (Apple Silicon):** `packtra-v0.1.0-aarch64-apple-darwin.tar.gz`
-- **macOS (Intel):** `packtra-v0.1.0-x86_64-apple-darwin.tar.gz`
+- **macOS (Apple Silicon):** `packtra-<tag>-aarch64-apple-darwin.tar.gz`
+- **macOS (Intel):** `packtra-<tag>-x86_64-apple-darwin.tar.gz`
+- **Linux (x86_64):** `packtra-<tag>-x86_64-unknown-linux-gnu.tar.gz`
+- **Linux (ARM64):** `packtra-<tag>-aarch64-unknown-linux-gnu.tar.gz`
+- **Windows (x86_64):** `packtra-<tag>-x86_64-pc-windows-msvc.zip`
 
 ### Build from Source (Rust / Cargo)
 
@@ -60,11 +64,11 @@ cargo install --path .
 
 ### Platform Support
 
-| Platform | Status | Root Required | Backend |
+| Platform | Status | Privileges | Backend |
 | :--- | :--- | :--- | :--- |
-| **macOS** (Apple Silicon & Intel) | Supported (v0.1) | No (rootless) | `nettop` CSV stream + `sysinfo` metadata enrichment |
-| **Linux** | Planned (v0.2+) | — | `NetworkCollector` trait ready for Netlink / eBPF backend |
-| **Windows** | Planned (v0.2+) | — | `NetworkCollector` trait ready for IP Helper / ETW backend |
+| **macOS** (Apple Silicon & Intel) | Supported | Rootless | `nettop` CSV stream + `sysinfo` metadata enrichment |
+| **Linux** (x86_64 & ARM64) | Supported | Rootless (own processes) / `sudo` for all | Native `NETLINK_SOCK_DIAG` (`tcp_info`) + `/proc/<pid>/fd` |
+| **Windows** (x86_64) | Supported | Standard (list) / Admin (EStats bytes) | Native Win32 `GetExtendedTcpTable` + `TCP EStats` |
 
 ---
 
@@ -131,7 +135,6 @@ packtra --demo
 - **v0.2:** Application / multi-process grouping (collapse browser and Electron helper PIDs into a single expandable row)
 - **v0.2:** Selected process detail panel (executable path, active sockets, and traffic history sparkline)
 - **v0.2:** Non-interactive `--once` / `--json` snapshot output for scripting and automation
-- **v0.3+:** Native Linux and Windows collectors
 
 ---
 
@@ -163,7 +166,9 @@ packtra/
     ├── format.rs               # Human-readable throughput & byte size formatters
     └── collector/
         ├── mod.rs              # Platform-agnostic NetworkCollector trait, handle & demo collector
-        └── macos.rs            # Rootless macOS collector (`nettop` CSV stream + `sysinfo`)
+        ├── macos.rs            # Rootless macOS collector (`nettop` CSV stream + `sysinfo`)
+        ├── linux.rs            # Native Linux collector (`NETLINK_SOCK_DIAG` + `/proc/<pid>/fd`)
+        └── windows.rs          # Native Windows collector (Win32 IP Helper + `TCP EStats`)
 ```
 
 ---

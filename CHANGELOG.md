@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Native Linux collector (`NETLINK_SOCK_DIAG` `tcp_info` counters + `/proc/<pid>/fd` inode mapping) with rootless support for user processes and permission-aware fallback.
+- Native Windows collector (Win32 `GetExtendedTcpTable` + `TCP EStats`) with graceful fallback when running without Administrator privileges.
+- Multi-platform CI and release matrix for macOS (Apple Silicon & Intel), Linux (x86_64 & ARM64), and Windows (x86_64).
+
 ## [0.1.0] - 2026-12-04
 
 ### Added

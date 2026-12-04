@@ -21,8 +21,19 @@ jobs:
         include:
           - os: macos-latest
             target: aarch64-apple-darwin
+            ext: tar.gz
           - os: macos-15-intel
             target: x86_64-apple-darwin
+            ext: tar.gz
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            ext: tar.gz
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            ext: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            ext: zip
 
     steps:
       - name: Checkout repository
@@ -39,7 +50,8 @@ jobs:
       - name: Build release binary
         run: cargo build --release --locked --target ${{ matrix.target }}
 
-      - name: Package archive and checksum
+      - name: Package archive and checksum (Unix)
+        if: matrix.ext == 'tar.gz'
         shell: bash
         run: |
           TAG="${GITHUB_REF_NAME}"
@@ -49,7 +61,25 @@ jobs:
           cp "target/${{ matrix.target }}/release/packtra" "$STAGE/"
           cp README.md LICENSE "$STAGE/"
           tar -C dist -czf "dist/${ARCHIVE}" "packtra-${TAG}-${{ matrix.target }}"
-          shasum -a 256 "dist/${ARCHIVE}" > "dist/${ARCHIVE}.sha256"
+          if command -v shasum >/dev/null 2>&1; then
+            shasum -a 256 "dist/${ARCHIVE}" > "dist/${ARCHIVE}.sha256"
+          else
+            sha256sum "dist/${ARCHIVE}" > "dist/${ARCHIVE}.sha256"
+          fi
+
+      - name: Package archive and checksum (Windows)
+        if: matrix.ext == 'zip'
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $name = "packtra-$tag-${{ matrix.target }}"
+          $stage = "dist/$name"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/packtra.exe" "$stage/"
+          Copy-Item "README.md", "LICENSE" "$stage/"
+          Compress-Archive -Path $stage -DestinationPath "dist/$name.zip" -Force
+          $hash = (Get-FileHash -Algorithm SHA256 "dist/$name.zip").Hash.ToLower()
+          "$hash  $name.zip" | Out-File -Encoding ascii "dist/$name.zip.sha256"
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
@@ -57,6 +87,7 @@ jobs:
           name: release-${{ matrix.target }}
           path: |
             dist/*.tar.gz
+            dist/*.zip
             dist/*.sha256
 
   publish:
@@ -104,6 +135,7 @@ jobs:
           generate_release_notes: false
           files: |
             artifacts/*.tar.gz
+            artifacts/*.zip
             artifacts/*.sha256
 
       - name: Update Homebrew Tap Formula
@@ -121,12 +153,14 @@ jobs:
 
           SHA_DARWIN_ARM64="$(awk '{print $1}' "artifacts/packtra-${TAG}-aarch64-apple-darwin.tar.gz.sha256")"
           SHA_DARWIN_AMD64="$(awk '{print $1}' "artifacts/packtra-${TAG}-x86_64-apple-darwin.tar.gz.sha256")"
+          SHA_LINUX_ARM64="$(awk '{print $1}' "artifacts/packtra-${TAG}-aarch64-unknown-linux-gnu.tar.gz.sha256")"
+          SHA_LINUX_AMD64="$(awk '{print $1}' "artifacts/packtra-${TAG}-x86_64-unknown-linux-gnu.tar.gz.sha256")"
 
           git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/eemirhanzeyrek/homebrew-tap.git" homebrew-tap
 
           cat > homebrew-tap/Formula/packtra.rb <<EOF
           class Packtra < Formula
-            desc "Lightweight, rootless terminal UI for monitoring live per-process network traffic"
+            desc "Lightweight, cross-platform terminal UI for monitoring live per-process network traffic"
             homepage "https://github.com/eemirhanzeyrek/packtra"
             version "${VERSION}"
             license "MIT"
@@ -138,6 +172,16 @@ jobs:
               else
                 url "https://github.com/eemirhanzeyrek/packtra/releases/download/${TAG}/packtra-${TAG}-x86_64-apple-darwin.tar.gz"
                 sha256 "${SHA_DARWIN_AMD64}"
+              end
+            end
+
+            on_linux do
+              if Hardware::CPU.arm?
+                url "https://github.com/eemirhanzeyrek/packtra/releases/download/${TAG}/packtra-${TAG}-aarch64-unknown-linux-gnu.tar.gz"
+                sha256 "${SHA_LINUX_ARM64}"
+              else
+                url "https://github.com/eemirhanzeyrek/packtra/releases/download/${TAG}/packtra-${TAG}-x86_64-unknown-linux-gnu.tar.gz"
+                sha256 "${SHA_LINUX_AMD64}"
               end
             end
 
