@@ -1,0 +1,34 @@
+# Rust build artifacts
+/target
+**/*.rs.bk
+*.pdb
+
+# Cargo lock is committed for binary crates; do not ignore Cargo.lock
+
+# macOS system files
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+
+# Editor & IDE directories
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.iml
+
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Logs & temporary files
+*.log
+*.tmp
+*.bak
