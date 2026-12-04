@@ -1,111 +1,168 @@
 # packtra
 
-A lightweight, rootless terminal UI (TUI) for monitoring live per-process network traffic — written in Rust.
+[![CI](https://github.com/eemirhanzeyrek/packtra/actions/workflows/ci.yml/badge.svg)](https://github.com/eemirhanzeyrek/packtra/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/eemirhanzeyrek/packtra)](https://github.com/eemirhanzeyrek/packtra/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-See which applications and background system services are consuming your bandwidth in real time without leaving your terminal or running heavy GUI monitors.
+**Monitor Live Per-Process Network Traffic Without Leaving Your Terminal.**
 
-## Features (v0.1)
+`packtra` is a fast, lightweight, rootless terminal UI (TUI) written in Rust that shows which applications and background system services are consuming your bandwidth in real time. Track download (`RX/s`), upload (`TX/s`), and cumulative session transfer totals in one clean screen — no `sudo`, no heavy GUI monitors.
 
-- **Live Per-Process Speed & Totals**: Track real-time download (`RX/s`), upload (`TX/s`), and session transfer totals (`TOTAL RX`, `TOTAL TX`, `TOTAL`) per process.
-- **Rootless on macOS**: Runs without `sudo` by reading macOS network statistics safely and enriching process names/metadata via OS process APIs.
-- **Sorting & Live Filtering**: Sort by `RX/s`, `TX/s`, `TOTAL`, `PID`, or `PROCESS` (ascending/descending), and filter instantaneously by process name or PID.
-- **System Process Toggle**: Switch between a full system view (including background daemons like `mDNSResponder`, `cloudd`, `apsd`, `mds_stores`) and a focused user-apps view.
-- **Flexible Controls**: Switch between `Bytes/s` and `bits/s`, pause/resume updates, and adjust the sampling interval on the fly.
-- **Permission-Aware Fallback**: Never crashes when process metadata or counters are restricted — displays all accessible data along with a clear status notice.
-- **Demo Mode**: Preview the TUI anywhere using `--demo` with simulated traffic.
+---
 
-## Platform Support
+## What It Does
 
-| Platform | Status | Root / Admin Required |
-| --- | --- | --- |
-| **macOS** | Supported (v0.1) | No (rootless) |
-| **Linux** | Planned (v0.2+) | — |
-| **Windows** | Planned (v0.2+) | — |
+`packtra` combines native OS network statistics, process metadata enrichment, and a responsive Ratatui interface so you can spot bandwidth hogs in seconds:
 
-The collector layer is abstracted behind a platform-agnostic `NetworkCollector` trait so Linux and Windows backends can be added cleanly.
+1. **Rootless Per-Process Traffic Collection (`src/collector/macos.rs`)**
+   - Streams live `bytes_in` and `bytes_out` counters per process on macOS via `nettop` without requiring `sudo` or packet sniffing.
+   - Enriches truncated OS process names with full names, executable paths, and user IDs via `sysinfo`.
+   - Computes real-time `RX/s` and `TX/s` rates alongside cumulative session totals (`TOTAL RX`, `TOTAL TX`, `TOTAL`).
+2. **System & Background Process Visibility**
+   - Automatically classifies background OS daemons and system services (`mDNSResponder`, `cloudd`, `apsd`, `mds_stores`, `syslogd`, `ControlCenter`, and processes running under system UIDs or `/System/`, `/usr/libexec/`).
+   - Press `s` anytime to toggle between the full system view and a focused user-apps view.
+3. **Interactive TUI, Sorting & Live Filtering (`src/app.rs`, `src/ui.rs`)**
+   - Navigate with arrow keys or Vim bindings (`j` / `k`, `g` / `G`, `PgUp` / `PgDn`).
+   - Sort dynamically by `RX/s`, `TX/s`, `TOTAL`, `PID`, or `PROCESS` (`1`–`5` or `←` / `→`) and reverse sort order (`r`).
+   - Filter live by process name or PID (`/`), switch between `Bytes/s` and `bits/s` (`u`), pause/resume updates (`Space` / `p`), and adjust the sampling interval on the fly (`+` / `-`).
+4. **Permission-Aware Safe Fallback (`src/model.rs`, `src/collector/mod.rs`)**
+   - Never crashes when OS permissions or SIP restrict metadata for root-owned processes — displays all accessible traffic data and surfaces a clear status notice in the header.
+   - Includes a built-in `--demo` mode with simulated traffic for previews, screenshots, and testing on any OS.
+
+---
 
 ## Installation
 
-### From Source (Cargo)
-
-```bash
-cargo install --path .
-```
-
-Or build a release binary directly:
-
-```bash
-cargo build --release
-./target/release/packtra
-```
-
 ### Homebrew (macOS)
-
-Once published to your tap:
 
 ```bash
 brew install eemirhanzeyrek/tap/packtra
 ```
 
-## Usage
+### Pre-Built Binaries (macOS)
+
+Download the latest release archive for your architecture from [GitHub Releases](https://github.com/eemirhanzeyrek/packtra/releases):
+
+- **macOS (Apple Silicon):** `packtra-v0.1.0-aarch64-apple-darwin.tar.gz`
+- **macOS (Intel):** `packtra-v0.1.0-x86_64-apple-darwin.tar.gz`
+
+### Build from Source (Rust / Cargo)
+
+Requires Rust 1.85+ (Edition 2024):
 
 ```bash
-# Start live monitoring (1s interval, Bytes/s)
+git clone https://github.com/eemirhanzeyrek/packtra.git
+cd packtra
+cargo install --path .
+```
+
+### Platform Support
+
+| Platform | Status | Root Required | Backend |
+| :--- | :--- | :--- | :--- |
+| **macOS** (Apple Silicon & Intel) | Supported (v0.1) | No (rootless) | `nettop` CSV stream + `sysinfo` metadata enrichment |
+| **Linux** | Planned (v0.2+) | — | `NetworkCollector` trait ready for Netlink / eBPF backend |
+| **Windows** | Planned (v0.2+) | — | `NetworkCollector` trait ready for IP Helper / ETW backend |
+
+---
+
+## Usage
+
+Launch the interactive TUI:
+
+```bash
+packtra
+```
+
+### CLI Options & Examples
+
+```bash
+# Start live monitoring with defaults (1s interval, Bytes/s, sorted by RX/s)
 packtra
 
-# Custom refresh interval (2 seconds) and bits/s display
+# Custom sampling interval (2 seconds) and bits/s display
 packtra --interval 2 --bits
 
-# Hide system/background processes on startup
+# Hide system and background processes on startup
 packtra --hide-system
 
-# Start sorted by upload speed with a filter
+# Start sorted by upload speed with an initial process filter
 packtra --sort tx --filter chrome
 
-# Preview the UI with simulated data
+# Preview the TUI anywhere with simulated traffic
 packtra --demo
 ```
 
-### CLI Options
-
 | Flag | Description | Default |
-| --- | --- | --- |
+| :--- | :--- | :--- |
 | `-i, --interval <SECS>` | Sampling interval in seconds (`1..=60`) | `1` |
-| `-b, --bits` | Display speeds in `bits/s` (`b/s`, `Kb/s`, `Mb/s`) | `false` |
+| `-b, --bits` | Display throughput in `bits/s` (`b/s`, `Kb/s`, `Mb/s`) instead of bytes | `false` |
 | `--hide-system` | Hide system and background processes on startup | `false` |
 | `-s, --sort <COL>` | Initial sort column (`rx`, `tx`, `total`, `pid`, `name`) | `rx` |
-| `-f, --filter <QUERY>` | Initial process name or PID filter | none |
+| `-f, --filter <QUERY>` | Initial filter query (matches process name or PID) | none |
 | `--demo` | Run with simulated traffic data | `false` |
 
-## Keybindings
+### Keyboard Shortcuts
 
 | Key | Action |
-| --- | --- |
+| :--- | :--- |
 | `↑` / `↓` or `j` / `k` | Navigate process list |
 | `g` / `G` | Jump to top / bottom |
 | `PgUp` / `PgDn` | Scroll by page |
-| `1`..`5` or `←` / `→` | Sort by `RX/s`, `TX/s`, `TOTAL`, `PID`, `PROCESS` |
+| `1`–`5` or `←` / `→` | Sort by `RX/s`, `TX/s`, `TOTAL`, `PID`, or `PROCESS` |
 | `r` | Reverse sort direction |
-| `/` | Filter by process name or PID |
-| `Esc` | Clear filter / close help |
-| `s` | Toggle system/background processes |
-| `u` | Toggle `Bytes/s` and `bits/s` |
-| `Space` or `p` | Pause / resume live updates |
+| `/` | Live filter by process name or PID |
+| `Esc` | Clear active filter or close help dialog |
+| `s` | Toggle system and background processes |
+| `u` | Toggle `Bytes/s` and `bits/s` units |
+| `Space` / `p` | Pause / resume live updates |
 | `+` / `-` | Increase / decrease sampling interval |
-| `?` or `h` | Toggle help overlay |
-| `q` or `Ctrl+C` | Quit |
+| `?` / `h` | Toggle help dialog |
+| `q` / `Ctrl+C` | Quit |
+
+---
 
 ## Roadmap
 
-- **v0.2**: Application / multi-process grouping (collapse browser and Electron helper PIDs into a single expandable row)
-- **v0.2**: Selected process detail panel (command/executable path, active sockets, and traffic history sparkline)
-- **v0.2**: Non-interactive `--once` / `--json` snapshot output for scripting and automation
-- **v0.3+**: Linux and Windows native collectors
+- **v0.2:** Application / multi-process grouping (collapse browser and Electron helper PIDs into a single expandable row)
+- **v0.2:** Selected process detail panel (executable path, active sockets, and traffic history sparkline)
+- **v0.2:** Non-interactive `--once` / `--json` snapshot output for scripting and automation
+- **v0.3+:** Native Linux and Windows collectors
 
-## Contributing
+---
 
-Contributions, bug reports, and platform collector PRs are welcome! Please open an issue to discuss major changes before submitting a pull request.
+## Repository Structure
+
+```text
+packtra/
+├── Cargo.toml                  # Crate manifest, dependencies & optimized release profile
+├── Cargo.lock                  # Reproducible dependency lockfile
+├── README.md                   # Documentation
+├── CHANGELOG.md                # Release history (Keep a Changelog)
+├── LICENSE                     # MIT License
+├── .gitignore                  # Build, OS, IDE & secret exclusions
+├── .github/
+│   └── workflows/
+│       ├── ci.yml              # Automated test & clippy CI (macOS)
+│       └── release.yml         # Automated macOS GitHub Releases & Homebrew tap updates on v* tags
+└── src/
+    ├── main.rs                 # Entrypoint, terminal lifecycle & main event loop
+    ├── cli.rs                  # CLI argument definitions (clap)
+    ├── app.rs                  # TUI state machine, sorting, filtering & navigation
+    ├── ui.rs                   # Ratatui layout, summary header, process table & help modal
+    ├── model.rs                # Domain types (ProcessTraffic, TrafficSnapshot, SortColumn, UnitMode)
+    ├── format.rs               # Human-readable throughput & byte size formatters
+    └── collector/
+        ├── mod.rs              # Platform-agnostic NetworkCollector trait, handle & demo collector
+        └── macos.rs            # Rootless macOS collector (`nettop` CSV stream + `sysinfo`)
+```
+
+---
 
 ## License
 
-Licensed under the [MIT License](LICENSE).
+packtra is available under the MIT license. See the [LICENSE](LICENSE) file for more info.
+
+## Author
+
+[@eemirhanzeyrek](https://github.com/eemirhanzeyrek)
