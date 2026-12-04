@@ -30,6 +30,7 @@ pub enum PermissionNotice {
     /// All accessible counters and metadata are being read normally.
     Full,
     /// Traffic counters are live, but some processes restricted full metadata.
+    #[allow(dead_code)]
     PartialMetadata { restricted_count: usize },
     /// Collector encountered a permission or platform access limitation.
     LimitedAccess { message: String },
