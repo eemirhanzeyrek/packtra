@@ -139,6 +139,7 @@ packtra/
 ├── Cargo.lock                  # Reproducible dependency lockfile
 ├── README.md                   # Documentation
 ├── CHANGELOG.md                # Release history (Keep a Changelog)
+├── CONTRIBUTING.md             # Contributor guide & development workflow
 ├── LICENSE                     # MIT License
 ├── .gitignore                  # Build, OS, IDE & secret exclusions
 ├── .github/
