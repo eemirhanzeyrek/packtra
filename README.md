@@ -76,6 +76,8 @@ Launch the interactive TUI:
 packtra
 ```
 
+![packtra interactive demo](assets/demo.gif)
+
 ### CLI Options & Examples
 
 ```bash
@@ -145,7 +147,9 @@ packtra/
 ├── LICENSE                     # MIT License
 ├── .gitignore                  # Build, OS, IDE & secret exclusions
 ├── assets/
-│   └── cover.png               # Project hero banner & social preview
+│   ├── cover.png               # Project hero banner & social preview
+│   ├── demo.gif                # Live terminal recording
+│   └── demo.tape               # Charmbracelet VHS script for recording README demo GIF
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml              # Automated test & clippy CI (macOS)
