@@ -135,9 +135,9 @@ fn collect_ipv4_connections(out: &mut Vec<ConnSample>, access_denied: &mut bool)
         return;
     }
 
-    let table = unsafe { &*(buf.as_ptr().cast::<MIB_TCPTABLE_OWNER_PID>()) };
-    let count = table.dwNumEntries as usize;
-    let rows_ptr = ptr::addr_of!(table.table).cast::<MIB_TCPROW_OWNER_PID>();
+    let table_ptr = buf.as_ptr().cast::<MIB_TCPTABLE_OWNER_PID>();
+    let count = unsafe { (*table_ptr).dwNumEntries } as usize;
+    let rows_ptr = unsafe { &raw const (*table_ptr).table }.cast::<MIB_TCPROW_OWNER_PID>();
 
     for i in 0..count {
         let row = unsafe { ptr::read_unaligned(rows_ptr.add(i)) };
@@ -185,7 +185,7 @@ fn query_ipv4_estats(row: &MIB_TCPROW_OWNER_PID) -> (u64, u64, bool) {
         SetPerTcpConnectionEStats(
             &lh_row,
             TcpConnectionEstatsData,
-            (&rw as *const TCP_ESTATS_DATA_RW_v0).cast::<u8>(),
+            ptr::from_ref(&rw).cast::<u8>(),
             0,
             mem::size_of::<TCP_ESTATS_DATA_RW_v0>() as u32,
             0,
@@ -206,7 +206,7 @@ fn query_ipv4_estats(row: &MIB_TCPROW_OWNER_PID) -> (u64, u64, bool) {
             ptr::null_mut(),
             0,
             0,
-            (&mut rod as *mut TCP_ESTATS_DATA_ROD_v0).cast::<u8>(),
+            ptr::from_mut(&mut rod).cast::<u8>(),
             0,
             mem::size_of::<TCP_ESTATS_DATA_ROD_v0>() as u32,
         )
@@ -253,9 +253,9 @@ fn collect_ipv6_connections(out: &mut Vec<ConnSample>, access_denied: &mut bool)
         return;
     }
 
-    let table = unsafe { &*(buf.as_ptr().cast::<MIB_TCP6TABLE_OWNER_PID>()) };
-    let count = table.dwNumEntries as usize;
-    let rows_ptr = ptr::addr_of!(table.table).cast::<MIB_TCP6ROW_OWNER_PID>();
+    let table_ptr = buf.as_ptr().cast::<MIB_TCP6TABLE_OWNER_PID>();
+    let count = unsafe { (*table_ptr).dwNumEntries } as usize;
+    let rows_ptr = unsafe { &raw const (*table_ptr).table }.cast::<MIB_TCP6ROW_OWNER_PID>();
 
     for i in 0..count {
         let row = unsafe { ptr::read_unaligned(rows_ptr.add(i)) };
@@ -306,7 +306,7 @@ fn query_ipv6_estats(row: &MIB_TCP6ROW_OWNER_PID) -> (u64, u64, bool) {
         SetPerTcp6ConnectionEStats(
             &tcp6_row,
             TcpConnectionEstatsData,
-            (&rw as *const TCP_ESTATS_DATA_RW_v0).cast::<u8>(),
+            ptr::from_ref(&rw).cast::<u8>(),
             0,
             mem::size_of::<TCP_ESTATS_DATA_RW_v0>() as u32,
             0,
@@ -327,7 +327,7 @@ fn query_ipv6_estats(row: &MIB_TCP6ROW_OWNER_PID) -> (u64, u64, bool) {
             ptr::null_mut(),
             0,
             0,
-            (&mut rod as *mut TCP_ESTATS_DATA_ROD_v0).cast::<u8>(),
+            ptr::from_mut(&mut rod).cast::<u8>(),
             0,
             mem::size_of::<TCP_ESTATS_DATA_ROD_v0>() as u32,
         )
