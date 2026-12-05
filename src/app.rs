@@ -147,18 +147,26 @@ impl App {
             return;
         }
 
-        push_sample(&mut self.global_rx_history, snapshot.total_rx_rate.round() as u64);
-        push_sample(&mut self.global_tx_history, snapshot.total_tx_rate.round() as u64);
+        push_sample(
+            &mut self.global_rx_history,
+            snapshot.total_rx_rate.round() as u64,
+        );
+        push_sample(
+            &mut self.global_tx_history,
+            snapshot.total_tx_rate.round() as u64,
+        );
 
         let mut group_rates: HashMap<String, (f64, f64)> = HashMap::new();
         let mut active_pids = HashSet::with_capacity(snapshot.processes.len());
 
         for p in &snapshot.processes {
             active_pids.insert(p.pid);
-            let entry = self
-                .pid_history
-                .entry(p.pid)
-                .or_insert_with(|| (VecDeque::with_capacity(HISTORY_LEN), VecDeque::with_capacity(HISTORY_LEN)));
+            let entry = self.pid_history.entry(p.pid).or_insert_with(|| {
+                (
+                    VecDeque::with_capacity(HISTORY_LEN),
+                    VecDeque::with_capacity(HISTORY_LEN),
+                )
+            });
             push_sample(&mut entry.0, p.rx_rate.round() as u64);
             push_sample(&mut entry.1, p.tx_rate.round() as u64);
 
@@ -171,13 +179,19 @@ impl App {
             let entry = self
                 .group_history
                 .entry(group_name.clone())
-                .or_insert_with(|| (VecDeque::with_capacity(HISTORY_LEN), VecDeque::with_capacity(HISTORY_LEN)));
+                .or_insert_with(|| {
+                    (
+                        VecDeque::with_capacity(HISTORY_LEN),
+                        VecDeque::with_capacity(HISTORY_LEN),
+                    )
+                });
             push_sample(&mut entry.0, rx.round() as u64);
             push_sample(&mut entry.1, tx.round() as u64);
         }
 
         self.pid_history.retain(|pid, _| active_pids.contains(pid));
-        self.group_history.retain(|g, _| group_rates.contains_key(g));
+        self.group_history
+            .retain(|g, _| group_rates.contains_key(g));
 
         self.snapshot = snapshot;
         self.clamp_selection();
@@ -211,7 +225,11 @@ impl App {
     pub fn display_rows(&self) -> Vec<DisplayRow> {
         let filtered = self.visible_processes();
         if !self.group_by_app {
-            return filtered.into_iter().cloned().map(DisplayRow::Process).collect();
+            return filtered
+                .into_iter()
+                .cloned()
+                .map(DisplayRow::Process)
+                .collect();
         }
 
         let mut groups: HashMap<String, Vec<&ProcessTraffic>> = HashMap::new();
@@ -373,7 +391,11 @@ impl App {
         if self.show_system {
             0
         } else {
-            self.snapshot.processes.iter().filter(|p| p.is_system).count()
+            self.snapshot
+                .processes
+                .iter()
+                .filter(|p| p.is_system)
+                .count()
         }
     }
 
@@ -748,6 +770,9 @@ mod tests {
         assert_eq!(app.visible_processes()[0].name, "cargo");
 
         app.set_sort_column(SortColumn::TxRate);
-        assert_eq!(app.visible_processes()[0].name, "Google Chrome Helper (GPU)");
+        assert_eq!(
+            app.visible_processes()[0].name,
+            "Google Chrome Helper (GPU)"
+        );
     }
 }

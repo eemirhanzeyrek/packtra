@@ -49,11 +49,7 @@ fn extract_macos_app_bundle(exe_path: &str) -> Option<&str> {
         return None;
     }
     let name = before_app.rsplit('/').next()?;
-    if name.is_empty() {
-        None
-    } else {
-        Some(name)
-    }
+    if name.is_empty() { None } else { Some(name) }
 }
 
 fn normalize_helper_name(name: &str) -> String {

@@ -198,6 +198,9 @@ fn print_table(app: &App) {
         format_bytes(app.snapshot.session_total_rx),
         format_bytes(app.snapshot.session_total_tx),
     );
+    if let PermissionNotice::LimitedAccess { message } = &app.snapshot.permission_notice {
+        eprintln!("Notice: {message}");
+    }
 }
 
 fn truncate(s: &str, max_chars: usize) -> String {

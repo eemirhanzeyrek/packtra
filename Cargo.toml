@@ -1,6 +1,6 @@
 [package]
 name = "packtra"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 description = "A lightweight, cross-platform terminal UI for monitoring live per-process network traffic"
 license = "MIT"

@@ -14,8 +14,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         app.snapshot.permission_notice,
         PermissionNotice::LimitedAccess { .. }
     );
-    let show_filter_bar =
-        app.input_mode == InputMode::Filtering || !app.filter_query.is_empty();
+    let show_filter_bar = app.input_mode == InputMode::Filtering || !app.filter_query.is_empty();
     let show_details = app.show_details && area.height >= 18;
 
     let mut constraints = vec![Constraint::Length(4)];
@@ -154,11 +153,7 @@ fn render_header(frame: &mut Frame, area: Rect, app: &App) {
         Span::styled(mode_label, Style::default().fg(accent)),
         Span::styled("  │  Sort: ", Style::default().fg(Color::DarkGray)),
         Span::styled(
-            format!(
-                "{} {}",
-                app.sort_column.label(),
-                app.sort_direction.arrow()
-            ),
+            format!("{} {}", app.sort_column.label(), app.sort_direction.arrow()),
             Style::default().fg(accent),
         ),
         Span::styled("  │  Unit: ", Style::default().fg(Color::DarkGray)),
@@ -438,7 +433,10 @@ fn render_detail_panel(frame: &mut Frame, area: Rect, app: &App) {
 
     let info_lines = match &selected {
         Some(DisplayRow::Process(p)) | Some(DisplayRow::GroupChild(p)) => {
-            let exe = p.exe_path.as_deref().unwrap_or("(restricted / unavailable)");
+            let exe = p
+                .exe_path
+                .as_deref()
+                .unwrap_or("(restricted / unavailable)");
             let cmd = p.cmd.as_deref().unwrap_or("(unavailable)");
             let kind = if p.is_system { "System" } else { "User App" };
             vec![
@@ -491,7 +489,11 @@ fn render_detail_panel(frame: &mut Frame, area: Rect, app: &App) {
             cmd,
             ..
         }) => {
-            let kind = if *is_system { "System Group" } else { "App Group" };
+            let kind = if *is_system {
+                "System Group"
+            } else {
+                "App Group"
+            };
             let pid_preview: String = pids
                 .iter()
                 .take(6)
@@ -500,7 +502,9 @@ fn render_detail_panel(frame: &mut Frame, area: Rect, app: &App) {
                 .join(", ");
             let pid_suffix = if pids.len() > 6 { ", ..." } else { "" };
             let exe = exe_path.as_deref().unwrap_or("(multiple / unavailable)");
-            let cmd_str = cmd.as_deref().unwrap_or("(press Enter to inspect child PIDs)");
+            let cmd_str = cmd
+                .as_deref()
+                .unwrap_or("(press Enter to inspect child PIDs)");
             vec![
                 Line::from(vec![
                     Span::styled("Group:   ", Style::default().fg(Color::DarkGray)),
@@ -515,7 +519,10 @@ fn render_detail_panel(frame: &mut Frame, area: Rect, app: &App) {
                 ]),
                 Line::from(vec![
                     Span::styled("PIDs:    ", Style::default().fg(Color::DarkGray)),
-                    Span::styled(format!("{pid_preview}{pid_suffix}"), Style::default().fg(Color::White)),
+                    Span::styled(
+                        format!("{pid_preview}{pid_suffix}"),
+                        Style::default().fg(Color::White),
+                    ),
                 ]),
                 Line::from(vec![
                     Span::styled("Binary:  ", Style::default().fg(Color::DarkGray)),
@@ -543,12 +550,10 @@ fn render_detail_panel(frame: &mut Frame, area: Rect, app: &App) {
                 ]),
             ]
         }
-        None => vec![
-            Line::from(Span::styled(
-                "Select a process to inspect its path, command, and traffic sparkline.",
-                Style::default().fg(Color::DarkGray),
-            )),
-        ],
+        None => vec![Line::from(Span::styled(
+            "Select a process to inspect its path, command, and traffic sparkline.",
+            Style::default().fg(Color::DarkGray),
+        ))],
     };
 
     let info_widget = Paragraph::new(info_lines).wrap(Wrap { trim: true });
@@ -692,8 +697,8 @@ fn render_footer(frame: &mut Frame, area: Rect, app: &App) {
         ]
     };
 
-    let footer = Paragraph::new(Line::from(spans))
-        .style(Style::default().bg(Color::Rgb(22, 25, 32)));
+    let footer =
+        Paragraph::new(Line::from(spans)).style(Style::default().bg(Color::Rgb(22, 25, 32)));
     frame.render_widget(footer, area);
 }
 

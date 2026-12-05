@@ -113,8 +113,9 @@ impl NetworkCollector for UnsupportedCollector {
         cmd_rx: Receiver<CollectorCommand>,
     ) {
         let _ = tx.send(TrafficSnapshot::empty(PermissionNotice::LimitedAccess {
-            message: "Live capture is not yet supported on this OS. Run with --demo to preview the TUI."
-                .to_string(),
+            message:
+                "Live capture is not yet supported on this OS. Run with --demo to preview the TUI."
+                    .to_string(),
         }));
         while let Ok(cmd) = cmd_rx.recv() {
             if matches!(cmd, CollectorCommand::Shutdown) {

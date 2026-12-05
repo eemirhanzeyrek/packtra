@@ -61,6 +61,8 @@ impl NetworkCollector for WindowsCollector {
         let mut sys = System::new();
         let mut conn_totals: HashMap<ConnKey, (u64, u64)> = HashMap::new();
         let mut pid_sessions: HashMap<u32, (u64, u64)> = HashMap::new();
+        let mut cumulative_rx = 0u64;
+        let mut cumulative_tx = 0u64;
         let mut last_sample_time: Option<Instant> = None;
 
         loop {
@@ -82,6 +84,8 @@ impl NetworkCollector for WindowsCollector {
                 access_denied,
                 &mut conn_totals,
                 &mut pid_sessions,
+                &mut cumulative_rx,
+                &mut cumulative_tx,
                 &mut sys,
                 elapsed_secs,
                 is_baseline,
@@ -135,8 +139,16 @@ fn collect_ipv4_connections(out: &mut Vec<ConnSample>, access_denied: &mut bool)
         return;
     }
 
+    let buf_bytes = buf.len() * mem::size_of::<u64>();
+    let header_bytes = mem::size_of::<u32>();
+    if buf_bytes < header_bytes {
+        return;
+    }
+
     let table_ptr = buf.as_ptr().cast::<MIB_TCPTABLE_OWNER_PID>();
-    let count = unsafe { (*table_ptr).dwNumEntries } as usize;
+    let raw_count = unsafe { (*table_ptr).dwNumEntries } as usize;
+    let max_rows = (buf_bytes - header_bytes) / mem::size_of::<MIB_TCPROW_OWNER_PID>();
+    let count = raw_count.min(max_rows);
     let rows_ptr = unsafe { &raw const (*table_ptr).table }.cast::<MIB_TCPROW_OWNER_PID>();
 
     for i in 0..count {
@@ -253,8 +265,16 @@ fn collect_ipv6_connections(out: &mut Vec<ConnSample>, access_denied: &mut bool)
         return;
     }
 
+    let buf_bytes = buf.len() * mem::size_of::<u64>();
+    let header_bytes = mem::size_of::<u32>();
+    if buf_bytes < header_bytes {
+        return;
+    }
+
     let table_ptr = buf.as_ptr().cast::<MIB_TCP6TABLE_OWNER_PID>();
-    let count = unsafe { (*table_ptr).dwNumEntries } as usize;
+    let raw_count = unsafe { (*table_ptr).dwNumEntries } as usize;
+    let max_rows = (buf_bytes - header_bytes) / mem::size_of::<MIB_TCP6ROW_OWNER_PID>();
+    let count = raw_count.min(max_rows);
     let rows_ptr = unsafe { &raw const (*table_ptr).table }.cast::<MIB_TCP6ROW_OWNER_PID>();
 
     for i in 0..count {
@@ -346,6 +366,8 @@ fn build_snapshot(
     access_denied: bool,
     conn_totals: &mut HashMap<ConnKey, (u64, u64)>,
     pid_sessions: &mut HashMap<u32, (u64, u64)>,
+    cumulative_rx: &mut u64,
+    cumulative_tx: &mut u64,
     sys: &mut System,
     elapsed_secs: f64,
     is_baseline: bool,
@@ -389,15 +411,16 @@ fn build_snapshot(
         let sess_entry = pid_sessions.entry(sample.key.pid).or_insert((0, 0));
         sess_entry.0 = sess_entry.0.saturating_add(delta_rx);
         sess_entry.1 = sess_entry.1.saturating_add(delta_tx);
+        *cumulative_rx = cumulative_rx.saturating_add(delta_rx);
+        *cumulative_tx = cumulative_tx.saturating_add(delta_tx);
     }
 
     conn_totals.retain(|k, _| active_keys.contains(k));
+    pid_sessions.retain(|pid, _| active_pids.contains(pid));
 
     let mut processes = Vec::with_capacity(active_pids.len());
     let mut total_rx_rate = 0.0;
     let mut total_tx_rate = 0.0;
-    let mut session_total_rx = 0u64;
-    let mut session_total_tx = 0u64;
 
     for pid in active_pids {
         let (delta_rx, delta_tx) = pid_deltas.get(&pid).copied().unwrap_or((0, 0));
@@ -409,8 +432,6 @@ fn build_snapshot(
 
         total_rx_rate += rx_rate;
         total_tx_rate += tx_rate;
-        session_total_rx = session_total_rx.saturating_add(sess_rx);
-        session_total_tx = session_total_tx.saturating_add(sess_tx);
 
         processes.push(ProcessTraffic {
             pid,
@@ -439,8 +460,8 @@ fn build_snapshot(
         processes,
         total_rx_rate,
         total_tx_rate,
-        session_total_rx,
-        session_total_tx,
+        session_total_rx: *cumulative_rx,
+        session_total_tx: *cumulative_tx,
         permission_notice,
     }
 }

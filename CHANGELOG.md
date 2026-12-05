@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-05
+
+### Fixed
+- **macOS `nettop` stdout buffering:** Switched macOS collector to unbuffered `nettop -L 1` snapshots per tick (~10ms), fixing delayed live TUI updates and empty `--once` / `--json` output caused by macOS libc pipe block-buffering.
+- **Memory & PID reuse safety:** Prune exited PIDs from collector state maps across macOS, Linux, and Windows while keeping session totals monotonic.
+- **Windows Win32 table bounds check:** Clamp `GetExtendedTcpTable` row iteration to the allocated buffer size in `src/collector/windows.rs`.
+- **CLI notices & formatting:** Surface `LimitedAccess` permission notices in `--once` table mode, formatted the entire codebase with `rustfmt`, and enforced `cargo fmt --all -- --check` in CI.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added

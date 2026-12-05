@@ -124,6 +124,8 @@ impl NetworkCollector for LinuxCollector {
         let mut sys = System::new();
         let mut socket_totals: HashMap<u32, (u64, u64)> = HashMap::new();
         let mut pid_sessions: HashMap<u32, (u64, u64)> = HashMap::new();
+        let mut cumulative_rx = 0u64;
+        let mut cumulative_tx = 0u64;
         let mut last_sample_time: Option<Instant> = None;
 
         let nl_fd = match open_netlink_sock_diag() {
@@ -177,6 +179,8 @@ impl NetworkCollector for LinuxCollector {
                     restricted_procs,
                     &mut socket_totals,
                     &mut pid_sessions,
+                    &mut cumulative_rx,
+                    &mut cumulative_tx,
                     &mut sys,
                     elapsed_secs,
                     is_baseline,
@@ -282,7 +286,8 @@ fn query_tcp_sockets(fd: libc::c_int, family: u8) -> Result<Vec<SocketStats>, St
         let mut done = false;
 
         while offset + mem::size_of::<NlMsgHdr>() <= len {
-            let nlh = unsafe { std::ptr::read_unaligned(buf.as_ptr().add(offset).cast::<NlMsgHdr>()) };
+            let nlh =
+                unsafe { std::ptr::read_unaligned(buf.as_ptr().add(offset).cast::<NlMsgHdr>()) };
             let msg_len = nlh.nlmsg_len as usize;
             if msg_len < mem::size_of::<NlMsgHdr>() || offset + msg_len > len {
                 break;
@@ -334,7 +339,8 @@ fn parse_inet_diag_msg(payload: &[u8]) -> Option<SocketStats> {
 
     let mut offset = align4(hdr_size);
     while offset + mem::size_of::<RtAttr>() <= payload.len() {
-        let rta = unsafe { std::ptr::read_unaligned(payload.as_ptr().add(offset).cast::<RtAttr>()) };
+        let rta =
+            unsafe { std::ptr::read_unaligned(payload.as_ptr().add(offset).cast::<RtAttr>()) };
         let rta_len = rta.rta_len as usize;
         if rta_len < mem::size_of::<RtAttr>() || offset + rta_len > payload.len() {
             break;
@@ -431,6 +437,8 @@ fn build_snapshot(
     restricted_procs: usize,
     socket_totals: &mut HashMap<u32, (u64, u64)>,
     pid_sessions: &mut HashMap<u32, (u64, u64)>,
+    cumulative_rx: &mut u64,
+    cumulative_tx: &mut u64,
     sys: &mut System,
     elapsed_secs: f64,
     is_baseline: bool,
@@ -478,16 +486,17 @@ fn build_snapshot(
         let sess_entry = pid_sessions.entry(pid).or_insert((0, 0));
         sess_entry.0 = sess_entry.0.saturating_add(delta_rx);
         sess_entry.1 = sess_entry.1.saturating_add(delta_tx);
+        *cumulative_rx = cumulative_rx.saturating_add(delta_rx);
+        *cumulative_tx = cumulative_tx.saturating_add(delta_tx);
     }
 
-    // Prune closed sockets so the map stays bounded.
+    // Prune closed sockets and exited PIDs so maps stay bounded.
     socket_totals.retain(|inode, _| active_inodes.contains(inode));
+    pid_sessions.retain(|pid, _| active_pids.contains(pid));
 
     let mut processes = Vec::with_capacity(active_pids.len());
     let mut total_rx_rate = 0.0;
     let mut total_tx_rate = 0.0;
-    let mut session_total_rx = 0u64;
-    let mut session_total_tx = 0u64;
 
     for pid in active_pids {
         let (delta_rx, delta_tx) = pid_deltas.get(&pid).copied().unwrap_or((0, 0));
@@ -499,8 +508,6 @@ fn build_snapshot(
 
         total_rx_rate += rx_rate;
         total_tx_rate += tx_rate;
-        session_total_rx = session_total_rx.saturating_add(sess_rx);
-        session_total_tx = session_total_tx.saturating_add(sess_tx);
 
         processes.push(ProcessTraffic {
             pid,
@@ -527,8 +534,8 @@ fn build_snapshot(
         processes,
         total_rx_rate,
         total_tx_rate,
-        session_total_rx,
-        session_total_tx,
+        session_total_rx: *cumulative_rx,
+        session_total_tx: *cumulative_tx,
         permission_notice,
     }
 }
@@ -561,10 +568,7 @@ fn resolve_process_metadata(
         Some(cmd_parts.join(" "))
     };
 
-    let uid_is_system = proc_info
-        .user_id()
-        .map(|uid| **uid < 1000)
-        .unwrap_or(false);
+    let uid_is_system = proc_info.user_id().map(|uid| **uid < 1000).unwrap_or(false);
     let exe_is_system = exe.map(is_system_path).unwrap_or(false);
 
     (name, uid_is_system || exe_is_system, exe_path, cmd)
